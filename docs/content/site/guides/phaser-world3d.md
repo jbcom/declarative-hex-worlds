@@ -1,5 +1,6 @@
 ---
 title: Phaser World3D
+description: Present declarative hex tiles and live Koota placements using native Phaser World3D meshes and billboards.
 ---
 
 # Phaser World3D
@@ -10,8 +11,9 @@ running gameplay systems. The adapter reads that same Koota world; it creates no
 entities or simulation state. `sync(plan)` accepts saved board data directly.
 
 `createPhaserHexBoard(world3d, options)` accepts the same `geometry` dimensions
-as `createGameboardCoordinateSystem`, including `elevationStep`. Use the same
-coordinate geometry when creating the gameplay world and the adapter. Tile tops
+as `createGameboardCoordinateSystem`, including `elevationStep`. Placement positions are reprojected from the library
+default geometry, which the Koota spawn and move helpers use. When saved placements
+were resolved using custom geometry, pass that geometry as `placementGeometry`. Tile tops
 sit at `tile.elevation * elevationStep`. Sides extend to `baseDepth` below the
 zero-elevation surface; negative elevations retain that thickness below their
 own surface. The default base depth is one elevation step.
@@ -33,8 +35,10 @@ same tiles already drawn by the adapter; select only the desired props, units or
 structures in the resolver. The adapter does not load GLTF or infer artwork.
 Load textures and native geometry in the host scene before syncing.
 
-Placement position, uniform scale and mesh rotation come directly from the live
-placement record, including its elevation and authored offsets. Billboard width
+Placement positions combine the target axial/elevation center with the authored
+world-unit offset recovered from the source placement geometry. Changing elevation
+step or board spacing therefore keeps newly spawned and moved Koota units attached
+to their rendered tile. Uniform scale and mesh rotation come from the live record. Billboard width
 and height are world units before placement scale; they stand at the position by
 the middle of their bottom edge. Upright billboards rotate around the vertical
 axis to face the camera. Set `upright: false` for full camera facing. Their screen

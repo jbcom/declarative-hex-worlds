@@ -3,12 +3,13 @@ import { createRequire } from 'node:module';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import { createGameboardBuilder, type GameboardPlacementSpec } from '../../gameboard';
-import { createGameboardWorld, updateGameboardPlacement } from '../../koota';
+import { createGameboardWorld, updateGameboardPlacement, spawnGameboardPlacement, moveGameboardPlacement } from '../../koota';
 import { createPhaserHexBoard, type PhaserHexPlacementStyle, type PhaserHexWorld } from '../phaser';
 
 // Load native geometry without booting Phaser's browser entrypoint.
 const require = createRequire(import.meta.url);
 const Geometry3D = require(resolve(dirname(require.resolve('phaser')), '../src/gameobjects/world3d/Geometry3D.js')) as typeof Phaser.GameObjects.Geometry3D;
+const Mesh3D = require(resolve(dirname(require.resolve('phaser')), '../src/gameobjects/world3d/Mesh3D.js')) as typeof Phaser.GameObjects.Mesh3D;
 function at<T>(values: readonly T[], index = 0): T { return values[index] as T; }
 function host() {
   const geometries: Record<string, Phaser.GameObjects.Geometry3D> = {};
@@ -135,6 +136,7 @@ describe('native Phaser World3D board', () => {
     board.sync({ tiles: [{ ...at(data.tiles), elevation: 0 }, { ...at(data.tiles, 1), coordinates: { q: 0, r: 0 }, elevation: 3 }], placements: [] });
     expect(board.pickRay(ray(0, 10, 0))).toMatchObject({ tileKey: '1,0', y: 3 });
     board.sync({ tiles: [], placements: [] });
+    expect(board.meshes).toEqual([]);
     expect(board.pickRay(ray(0, 10, 0))).toBeNull();
     board.dispose();
   });
@@ -147,12 +149,70 @@ describe('native Phaser World3D board', () => {
     world.raycast.mockReturnValue(hit);
     expect(board.pickPointer({} as Phaser.Input.Pointer)).toEqual({ kind: 'placement', tileKey: '0,0', placementId: 'unit', distance: 3, x: 0, y: 7, z: 0 });
     expect(world.raycast).toHaveBeenCalledWith(expect.anything(), 10, [created[2]]);
+    world.raycast.mockReturnValue({ ...hit, mesh: {} });
+    expect(board.pickRay(ray(0, 10, 0))).toMatchObject({ kind: 'tile', tileKey: '0,0' });
+    world.raycast.mockReturnValue(hit);
     board.sync({ tiles: [], placements: [placement()] });
     board.pickRay(ray(0, 10, 0), 20);
     expect(world.raycast).toHaveBeenLastCalledWith(expect.anything(), 20, [created[2]]);
     // Scene teardown may have released Phaser's private geometry cache already.
     (world as unknown as { geometries: null }).geometries = null;
     board.dispose();
+  });
+
+  it('reprojects public Koota spawns and moves into custom geometry while retaining authored offsets', () => {
+    const { native, created } = host();
+    const data = createGameboardBuilder({ seed: 'elevation', shape: { kind: 'rectangle', width: 2, height: 3 } }).build();
+    for (const tile of data.tiles) tile.elevation = 1;
+    const koota = createGameboardWorld(data);
+    spawnGameboardPlacement(koota, { id: 'scout', at: { q: 0, r: 2 }, kind: 'unit', assetId: 'scout' });
+    const board = createPhaserHexBoard(native, { geometry: { elevationStep: 0.32 }, tile: () => null,
+      placement: p => p.id === 'scout' ? { type: 'mesh', geometry: 'box' } : null });
+    board.syncWorld(koota);
+    expect(at(created).setPosition).toHaveBeenLastCalledWith(2, 0.32, 3.4641);
+    moveGameboardPlacement(koota, 'scout', { q: 1, r: 0 });
+    board.syncWorld(koota);
+    expect(at(created).setPosition).toHaveBeenLastCalledWith(2, 0.32, 0);
+    updateGameboardPlacement(koota, 'scout', { positionOffset: { x: 0.2, y: 0.1, z: -0.3 }, elevationOffset: 0.5 });
+    moveGameboardPlacement(koota, 'scout', { q: 0, r: 2 });
+    board.syncWorld(koota);
+    const position = at(at(created).setPosition.mock.calls, at(created).setPosition.mock.calls.length - 1);
+    expect(position[0]).toBeCloseTo(2.2);
+    expect(position[1]).toBeCloseTo(0.58);
+    expect(position[2]).toBeCloseTo(3.1641);
+    board.dispose();
+    const custom = createPhaserHexBoard(native, { geometry: { width: 4, depth: 6, elevationStep: 0.32 },
+      placementGeometry: { width: 2, depth: 3, elevationStep: 0.5 }, tile: () => null,
+      placement: () => ({ type: 'mesh', geometry: 'billboard' }) });
+    const authored = placement();
+    authored.coordinates = { q: 1, r: 0 }; authored.elevation = 2; authored.elevationOffset = 0;
+    authored.position = { x: 2.2, y: 1.1, z: 0.3 };
+    custom.sync({ tiles: [], placements: [authored] });
+    const result = at(created, created.length - 1).setPosition.mock.calls[0] as number[];
+    expect(result[0]).toBeCloseTo(4.2); expect(result[1]).toBeCloseTo(0.74); expect(result[2]).toBeCloseTo(0.3);
+    custom.dispose();
+  });
+
+  it('applies transforms to real native Mesh3D and releases it before geometry', () => {
+    const { world } = host();
+    const frame = { source: {}, u0: 0, v0: 0, u1: 1, v1: 1 };
+    const nativeWorld = {
+      ...world, dirtyMeshes: [], remove: vi.fn(),
+      scene: { sys: { textures: { get: vi.fn(() => ({ get: () => frame })) } } },
+      addMesh: (_x: number, _y: number, _z: number, geometry: Phaser.GameObjects.Geometry3D) =>
+        new Mesh3D(nativeWorld as unknown as Phaser.GameObjects.World3D, geometry),
+    };
+    const board = createPhaserHexBoard(nativeWorld as unknown as PhaserHexWorld, { geometry: { elevationStep: 0.32 } });
+    const data = plan(); at(data.tiles).elevation = 2;
+    board.sync(data);
+    const top = at(board.meshes);
+    expect(top).toBeInstanceOf(Mesh3D);
+    expect(top.y).toBe(0.64);
+    expect(top.intersectRay(0, 10, 0, 0, -1, 0)).toBeCloseTo(9.36, 1);
+    board.dispose();
+    expect(nativeWorld.remove).toHaveBeenCalledTimes(4);
+    expect(top.world).toBeNull();
+    expect(top.geometry).toBeNull();
   });
 
   it('renders default material without placements and rejects invalid geometry', () => {

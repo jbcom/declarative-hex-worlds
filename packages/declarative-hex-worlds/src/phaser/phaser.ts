@@ -25,6 +25,8 @@ export type PhaserHexPlacementStyle = PhaserHexMaterial & (
 export interface PhaserHexBoardOptions extends GameboardCoordinateSystemOptions {
   /** Positive depth below the zero-elevation surface. Defaults to one elevation step. */
   baseDepth?: number;
+  /** Geometry used to resolve placement.position. Defaults to the library's gameplay geometry. */
+  placementGeometry?: GameboardCoordinateSystemOptions['geometry'];
   /** Return null to hide a tile. Omission renders untextured white surfaces. */
   tile?: (tile: GameboardTileSpec) => PhaserHexTileStyle | null;
   /** Return null to skip a placement. Omission skips all placements. */
@@ -45,7 +47,8 @@ export type PhaserHexWorld = Pick<Phaser.GameObjects.World3D,
   'createGeometry' | 'addMesh' | 'addBillboard' | 'getPointerRay' | 'raycast'>;
 type Ray = Phaser.Types.GameObjects.World3D.Ray3D;
 type Mesh = Phaser.GameObjects.Mesh3D;
-type Board = Pick<GameboardPlan, 'tiles' | 'placements'>;
+/** Renderable projection of a saved plan or the caller's current Koota state. */
+export type PhaserHexBoardSnapshot = Pick<GameboardPlan, 'tiles' | 'placements'>;
 type Record3D = { mesh: Mesh; identity: unknown; kind: 'tile' | 'placement'; tileKey: string; placementId?: string };
 let nextBoard = 0;
 
@@ -56,6 +59,7 @@ let nextBoard = 0;
  */
 export function createPhaserHexBoard(world: PhaserHexWorld, options: PhaserHexBoardOptions = {}) {
   const coordinates = createGameboardCoordinateSystem(options);
+  const placementCoordinates = createGameboardCoordinateSystem({ geometry: options.placementGeometry });
   const { width, depth, elevationStep } = coordinates.geometry;
   const baseDepth = options.baseDepth ?? elevationStep;
   if (![width, depth, elevationStep, baseDepth].every(value => Number.isFinite(value) && value > 0)) {
@@ -101,7 +105,7 @@ export function createPhaserHexBoard(world: PhaserHexWorld, options: PhaserHexBo
     /** Native objects currently owned by this adapter, returned as a snapshot. */
     get meshes(): readonly Mesh[] { return [...records.values()].map(record => record.mesh); },
     /** Reconcile plan snapshots. Mesh identity is retained across transforms and material changes. */
-    sync(board: Board): void {
+    sync(board: PhaserHexBoardSnapshot): void {
       ensureAlive();
       const retained = new Set<string>();
       const upsert = (key: string, identity: unknown, create: () => Mesh, data: Omit<Record3D, 'mesh' | 'identity'>) => {
@@ -139,12 +143,15 @@ export function createPhaserHexBoard(world: PhaserHexWorld, options: PhaserHexBo
         const style = options.placement?.(placement);
         if (!style) continue;
         const identity = style.type === 'mesh' ? style.geometry : 'billboard';
-        const mesh = upsert(`placement:${placement.id}`, identity,
+        const mesh = upsert(`placement:${style.type}:${placement.id}`, identity,
           () => style.type === 'mesh' ? world.addMesh(0, 0, 0, style.geometry)
             : world.addBillboard(0, 0, 0, style.texture, style.frame),
           { kind: 'placement', tileKey: placement.tileKey, placementId: placement.id });
-        const { x, y, z } = placement.position;
-        mesh.setPosition(x, y, z);
+        const elevation = placement.elevation + placement.elevationOffset;
+        const source = placementCoordinates.toWorld(placement.coordinates, elevation);
+        const target = coordinates.toWorld(placement.coordinates, elevation);
+        mesh.setPosition(target.x + (placement.position.x - source.x),
+          target.y + (placement.position.y - source.y), target.z + (placement.position.z - source.z));
         mesh.setScale(placement.scale);
         if (style.type === 'billboard') {
           const billboard = mesh as Phaser.GameObjects.Billboard3D;
@@ -186,8 +193,8 @@ export function createPhaserHexBoard(world: PhaserHexWorld, options: PhaserHexBo
       const placements = [...records.values()].filter(record => record.kind === 'placement');
       const native = world.raycast(ray, hit ? hit.distance : maxDistance, placements.map(record => record.mesh));
       if (native) {
-        const record = placements.find(record => record.mesh === native.mesh) as Record3D;
-        hit = { kind: 'placement', tileKey: record.tileKey, placementId: record.placementId,
+        const record = placements.find(record => record.mesh === native.mesh);
+        if (record) hit = { kind: 'placement', tileKey: record.tileKey, placementId: record.placementId,
           distance: native.distance, x: native.x, y: native.y, z: native.z };
       }
       return hit;
