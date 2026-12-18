@@ -24,7 +24,7 @@ import { describe, expect, it } from 'vitest';
 const packageRoot = resolve(import.meta.dirname, '..', '..');
 
 /** Renderers that must never be reachable from a core entrypoint at runtime. */
-const FORBIDDEN_RENDERERS = ['three', '@react-three/fiber', 'pixi.js'];
+const FORBIDDEN_RENDERERS = ['three', '@react-three/fiber', 'pixi.js', 'phaser'];
 
 /**
  * Core entrypoints that MUST stay renderer-free. These map to the renderer-free
@@ -44,6 +44,8 @@ const CORE_ENTRYPOINTS = [
   // The canvas-2D binding is itself renderer-free (a 2D context is a web standard,
   // not a renderer LIBRARY) — it must never pull in three/pixi.
   'src/canvas2d/index.ts',
+  // Native World3D is supplied by the host; its binding imports Phaser only for types.
+  'src/phaser/index.ts',
 ];
 
 /** Binding subpaths that SHOULD reach their renderer (positive check). */

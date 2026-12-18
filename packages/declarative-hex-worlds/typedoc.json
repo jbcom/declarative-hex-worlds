@@ -30,7 +30,8 @@
     "src/cli/commands/bootstrap/upstream-layout.ts",
     "src/manifest/free.ts",
     "src/manifest/schema.ts",
-    "examples/blueprint-board-usage.ts"
+    "examples/blueprint-board-usage.ts",
+    "src/phaser/index.ts"
   ],
   "entryPointStrategy": "expand",
   "out": "docs/api",

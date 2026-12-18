@@ -1,0 +1,63 @@
+---
+title: Phaser World3D
+---
+
+# Phaser World3D
+
+`declarative-hex-worlds/phaser` presents board tiles and live Koota placements in
+Phaser 4.3 World3D. Supply an existing World3D and call `syncWorld(world)` after
+running gameplay systems. The adapter reads that same Koota world; it creates no
+entities or simulation state. `sync(plan)` accepts saved board data directly.
+
+`createPhaserHexBoard(world3d, options)` accepts the same `geometry` dimensions
+as `createGameboardCoordinateSystem`, including `elevationStep`. Use the same
+coordinate geometry when creating the gameplay world and the adapter. Tile tops
+sit at `tile.elevation * elevationStep`. Sides extend to `baseDepth` below the
+zero-elevation surface; negative elevations retain that thickness below their
+own surface. The default base depth is one elevation step.
+
+The `tile(tile)` resolver returns `{ top, side }`, with separate `texture`,
+`frame` and `tint` fields on each material, or `null` to hide that tile. Omitted
+materials use Phaser's white texture. All tops share one Geometry3D and all sides
+share another, allowing native World3D batching by geometry and texture.
+
+The optional `placement(placement)` resolver returns one of:
+
+- `{ type: 'mesh', geometry, texture?, frame?, tint? }`, where `geometry` is an
+  existing native Geometry3D or a geometry key in the host World3D.
+- `{ type: 'billboard', texture, width, height, upright?, frame?, tint? }`.
+- `null` to skip that placement.
+
+Placements are skipped by default. Generated terrain placements may describe the
+same tiles already drawn by the adapter; select only the desired props, units or
+structures in the resolver. The adapter does not load GLTF or infer artwork.
+Load textures and native geometry in the host scene before syncing.
+
+Placement position, uniform scale and mesh rotation come directly from the live
+placement record, including its elevation and authored offsets. Billboard width
+and height are world units before placement scale; they stand at the position by
+the middle of their bottom edge. Upright billboards rotate around the vertical
+axis to face the camera. Set `upright: false` for full camera facing. Their screen
+rotation is reset to zero rather than applying a mesh's world yaw.
+
+`pickPointer(pointer, camera?, maxDistance?)` respects World3D and scene-camera
+transforms. `pickRay(ray, maxDistance?)` accepts a native 3D ray. Both return
+`{ kind, tileKey, placementId?, distance, x, y, z }` or `null`. Tile picking uses
+exact hex tops at their actual elevations and rejects the empty corners of their
+bounding boxes. Side faces are not selectable. Placement picking uses Phaser's
+native bounds tests: boxes for meshes and spheres for billboards. Transparent
+texture pixels are not tested. Picking considers only objects owned by this
+adapter. Use the hit with the existing gameplay interaction APIs.
+
+`meshes` exposes a snapshot of native objects for inspection. Subsequent syncs
+retain mesh identity across material and transform updates, replace meshes when
+the presentation geometry changes, and remove objects absent from the next
+snapshot. Call `dispose()` before destroying the host World3D. Teardown is
+idempotent and releases the adapter's meshes and geometry buffers. Host textures,
+placement geometry and the Koota world remain caller owned. Dispose also removes
+its two geometry-cache entries using the field verified in Phaser 4.3 source;
+Phaser's generated declarations omit that cache field.
+
+The entrypoint imports Phaser only for types and can be imported in Node without
+initializing browser globals. Phaser is an optional peer dependency; consumers
+using this adapter provide Phaser 4.3 or later in the 4.x series.

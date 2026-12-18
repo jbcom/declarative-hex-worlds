@@ -1,7 +1,7 @@
 {
   "name": "declarative-hex-worlds",
   "version": "1.10.0",
-  "description": "Declarative React Three Fiber binding for 2.5D hex worlds — proxies koota (ECS) + honeycomb (hex math) + three/R3F behind first-class <HexWorld>/<Tile>/<Model> elements and a source-agnostic GLTF/tileset asset layer. Includes a runtime-free ./core tier (koota-free, three-free).",
+  "description": "Declarative React Three Fiber binding for 2.5D hex worlds \u2014 proxies koota (ECS) + honeycomb (hex math) + three/R3F behind first-class <HexWorld>/<Tile>/<Model> elements and a source-agnostic GLTF/tileset asset layer. Includes a runtime-free ./core tier (koota-free, three-free).",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -232,6 +232,10 @@
     "./sculpt": {
       "types": "./dist/sculpt.d.ts",
       "import": "./dist/sculpt.js"
+    },
+    "./phaser": {
+      "types": "./dist/phaser.d.ts",
+      "import": "./dist/phaser.js"
     }
   },
   "bin": {
@@ -341,6 +345,7 @@
     "jsdom": "^29.1.1",
     "koota": "^0.6.6",
     "nyc": "^18.0.0",
+    "phaser": "4.3.0",
     "playwright": "^1.62.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
@@ -355,11 +360,12 @@
     "yazl": "^3.3.1"
   },
   "peerDependencies": {
+    "@react-three/fiber": "catalog:",
     "koota": "^0.6.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "three": ">=0.184.0",
-    "@react-three/fiber": "catalog:"
+    "phaser": ">=4.3.0 <5"
   },
   "peerDependenciesMeta": {
     "react": {
@@ -375,6 +381,9 @@
       "optional": true
     },
     "@react-three/fiber": {
+      "optional": true
+    },
+    "phaser": {
       "optional": true
     }
   }

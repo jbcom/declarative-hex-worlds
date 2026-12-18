@@ -28,6 +28,7 @@ export default defineConfig([
     terrain: 'src/terrain/index.ts',
     classifiers: 'src/classifiers/index.ts',
     canvas2d: 'src/canvas2d/index.ts',
+    phaser: 'src/phaser/index.ts',
     coordinates: 'src/coordinates/index.ts',
     gameboard: 'src/gameboard/index.ts',
     grid: 'src/coordinates/grid.ts',

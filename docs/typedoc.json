@@ -30,7 +30,8 @@
     "../packages/declarative-hex-worlds/src/cli/commands/bootstrap/upstream-layout.ts",
     "../packages/declarative-hex-worlds/src/manifest/free.ts",
     "../packages/declarative-hex-worlds/src/manifest/schema.ts",
-    "../packages/declarative-hex-worlds/examples/blueprint-board-usage.ts"
+    "../packages/declarative-hex-worlds/examples/blueprint-board-usage.ts",
+    "../packages/declarative-hex-worlds/src/phaser/index.ts"
   ],
   "entryPointStrategy": "expand",
   "out": "content/site/reference",
@@ -38,7 +39,9 @@
   "excludePrivate": true,
   "excludeProtected": true,
   "excludeInternal": true,
-  "plugin": ["typedoc-plugin-markdown"],
+  "plugin": [
+    "typedoc-plugin-markdown"
+  ],
   "outputFileStrategy": "modules",
   "hideGenerator": true,
   "skipErrorChecking": true
