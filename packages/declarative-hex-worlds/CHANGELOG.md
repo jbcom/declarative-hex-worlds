@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 From version 1.0.0 onward, release-please populates this file from Conventional Commits on `main`. Pre-1.0 entries below are summarized from git history.
 
+## [1.11.1](https://github.com/jbcom/declarative-hex-worlds/compare/declarative-hex-worlds@1.11.0...declarative-hex-worlds@1.11.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* document Phaser binding and patched validation minimum ([c1c402e](https://github.com/jbcom/declarative-hex-worlds/commit/c1c402e2fa2d27e097a153c281706c6d3341c379))
+* document Phaser binding and patched validation minimum ([94292c0](https://github.com/jbcom/declarative-hex-worlds/commit/94292c0cdbe15743f933719335c97953340214c3))
+
 ## [1.11.0](https://github.com/jbcom/declarative-hex-worlds/compare/declarative-hex-worlds@1.10.0...declarative-hex-worlds@1.11.0) (2026-12-19)
 
 
