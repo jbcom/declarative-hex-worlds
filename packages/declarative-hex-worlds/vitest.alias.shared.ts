@@ -40,6 +40,7 @@ const SUBPATH_TARGETS: ReadonlyArray<readonly [string, string]> = [
   ['navigation', 'src/gameboard/navigation.ts'],
   ['occupancy', 'src/gameboard/occupancy.ts'],
   ['patrol', 'src/patrol/index.ts'],
+  ['phaser', 'src/phaser/index.ts'],
   ['pieces', 'src/pieces/index.ts'],
   ['projection', 'src/coordinates/projection.ts'],
   ['quests', 'src/quests/index.ts'],

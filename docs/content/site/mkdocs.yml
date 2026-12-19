@@ -4,6 +4,7 @@ nav:
   - Overview: home.md
   - Guides:
       - Getting started: guides/getting-started.md
+      - Phaser World3D: guides/phaser-world3d.md
       - Asset bootstrap: guides/asset-bootstrap.md
       - Bindings: guides/bindings.md
       - CLI reference: guides/cli-reference.md

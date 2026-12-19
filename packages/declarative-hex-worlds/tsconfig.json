@@ -131,6 +131,9 @@
       ],
       "declarative-hex-worlds/asset-source": [
         "./src/asset-source/index.ts"
+      ],
+      "declarative-hex-worlds/phaser": [
+        "./src/phaser/index.ts"
       ]
     },
     "types": [
