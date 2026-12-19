@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 From version 1.0.0 onward, release-please populates this file from Conventional Commits on `main`. Pre-1.0 entries below are summarized from git history.
 
+## [1.11.0](https://github.com/jbcom/declarative-hex-worlds/compare/declarative-hex-worlds@1.10.0...declarative-hex-worlds@1.11.0) (2026-12-19)
+
+
+### Features
+
+* add native Phaser World3D hex board adapter ([9a624f3](https://github.com/jbcom/declarative-hex-worlds/commit/9a624f35b77b593af4b7c8404512ea5791c00dac))
+* present declarative hex boards in native Phaser World3D ([4dd371b](https://github.com/jbcom/declarative-hex-worlds/commit/4dd371bfd41508bb0f2c74caf1bc4e6476125840))
+
+
+### Bug Fixes
+
+* handle mixed placement sources and resolver teardown ([913714c](https://github.com/jbcom/declarative-hex-worlds/commit/913714c468d95b1689ca13ed2d2fb82faed97557))
+* refresh native camera before pointer picking ([00708c5](https://github.com/jbcom/declarative-hex-worlds/commit/00708c5ada66f8011e3c96267695e93d4a820055))
+* reproject live placements into renderer geometry ([9a34bf8](https://github.com/jbcom/declarative-hex-worlds/commit/9a34bf8cda95153de394f75d47f6beff497d4bdf))
+* retain synchronized tile positions for picking ([1c89fca](https://github.com/jbcom/declarative-hex-worlds/commit/1c89fcaf84018c9305140ba3519ed567a5a235f6))
+
+
+### Refactoring
+
+* simplify board reconciliation and secure scanner install ([9defc28](https://github.com/jbcom/declarative-hex-worlds/commit/9defc28f05c170bb13016a2dcaea8f1359f8efea))
+
 ## [1.10.0](https://github.com/jbcom/declarative-hex-worlds/compare/declarative-hex-worlds@1.9.0...declarative-hex-worlds@1.10.0) (2026-10-11)
 
 
