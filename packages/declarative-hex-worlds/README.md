@@ -5,7 +5,7 @@
 # declarative-hex-worlds
 
 **Declarative, deterministic hex worlds for TypeScript games.**
-Bind any assets — your own, or the suggested CC0 KayKit packs — to a hex world. First-class React + Three.js bindings.
+Bind any assets — your own, or the suggested CC0 KayKit packs — to a hex world. Bindings for React + Three.js, native Phaser World3D, and canvas 2D.
 
 [![CI](https://github.com/jbcom/declarative-hex-worlds/actions/workflows/ci.yml/badge.svg)](https://github.com/jbcom/declarative-hex-worlds/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/declarative-hex-worlds.svg)](https://www.npmjs.com/package/declarative-hex-worlds)
@@ -14,7 +14,7 @@ Bind any assets — your own, or the suggested CC0 KayKit packs — to a hex wor
 
 </div>
 
-A deterministic gameboard runtime for TypeScript games. Declare a harbor, a procedural forest, or a multi-depth cliff once; the library compiles it through recipe → blueprint → scenario into a [koota](https://koota.dev) ECS world your React + Three.js stack renders.
+A deterministic gameboard runtime for TypeScript games. Declare a harbor, a procedural forest, or a multi-depth cliff once; the library compiles it through recipe → blueprint → scenario into a [koota](https://koota.dev) ECS world a renderer binding presents.
 
 [**Read the docs →**](https://jonbogaty.com/declarative-hex-worlds/) ·  [**Browse features →**](https://jonbogaty.com/declarative-hex-worlds/features/) ·  [**API reference →**](https://jonbogaty.com/declarative-hex-worlds/reference/readme/)
 
@@ -26,6 +26,10 @@ A deterministic gameboard runtime for TypeScript games. Declare a harbor, a proc
 pnpm add declarative-hex-worlds
 pnpm exec declarative-hex-worlds bootstrap --out public/assets/models
 ```
+
+Runtime validation depends on Zod 4.6.6 or newer, supplied automatically during
+package installation. Dependency overrides must preserve this minimum because
+earlier versions are affected by [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
 
 ```tsx
 import { useEffect } from 'react';
@@ -76,7 +80,7 @@ See the [asset bootstrap guide](https://jonbogaty.com/declarative-hex-worlds/gui
 
 - **Declarative API for hex worlds.** Describe what you want (a harbor, a forest, a cliff with three depth tiers). The library handles tile selection, connectivity, prop scatter, and validation.
 - **Deterministic seed-driven generation.** Same seed produces byte-identical output across processes and platforms. Server-authoritative simulation, save games, cross-process replay — all work out of the box.
-- **First-class React + Three.js bindings.** Not optional peer-deps. The library tests against the versions it ships; install one package and start rendering.
+- **Renderer bindings.** Choose React + Three.js, native Phaser World3D, or canvas 2D. Install the peers required by the binding you use.
 
 ---
 
@@ -96,6 +100,7 @@ The umbrella (`declarative-hex-worlds`) exports the core and runtime facade. Ren
 | `/react` | React provider + hooks |
 | `/three` | three.js renderer binding — GLTF loaders + scene reconciliation (3D) |
 | `/sculpt` | procedural prop modelling kit for three.js — `box`/`cyl`/`ball`/`lathe`/`rock`/`sheet`/`rope` parts merged by `buildPiece` into one vertex-coloured geometry per finish; **you supply the palette**, nothing is random |
+| `/phaser` | [Native Phaser World3D binding](https://jonbogaty.com/declarative-hex-worlds/guides/phaser-world3d/) — shared hex geometry, meshes, billboards, elevation, picking, and live Koota synchronization. Requires Phaser 4.x (at least 4.3.0) and Koota 0.6.x (at least 0.6.6). |
 | `/canvas2d` | canvas-2D renderer binding — tileset sprite blitting (2D), **zero renderer deps** |
 | `/react-elements` | Declarative JSX elements (`<HexWorld>`/`<Tile>`/`<Tileset>`/`<Sprite>`/`<Model>`/`<GameboardObjects>`) + hooks. A `metadata` prop drives per-placement shading (`tintR/G/B`/`opacity`) for fog-of-war / season / team colors |
 | `/asset-source` | The `AssetSourceSpec` schema + sources (`createSourceFromSpec`, `createTilesetSource`, `tilesetHexGeometry`), the `bind`/`init`/`web` scan core, and PNG atlas measurement |
