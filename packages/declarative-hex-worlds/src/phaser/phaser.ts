@@ -105,7 +105,7 @@ export function createPhaserHexBoard(world: PhaserHexWorld, options: PhaserHexBo
     for (const tile of boardTiles) {
       const style = options.tile ? options.tile(tile) : {};
       if (style === null) continue;
-      shown.push(tile);
+      shown.push({ ...tile, coordinates: { ...tile.coordinates } });
       const position = coordinates.toWorld(tile.coordinates, tile.elevation);
       for (const surface of ['top', 'side'] as const) {
         const geometry = surface === 'top' ? topGeometry : sideGeometry;

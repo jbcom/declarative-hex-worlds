@@ -124,6 +124,9 @@ describe('native Phaser World3D board', () => {
     const data = plan(); at(data.tiles, 0).elevation = 2;
     board.sync(data);
     expect(board.pickRay(ray(0, 10, 0))).toMatchObject({ kind: 'tile', tileKey: '0,0', y: 2, distance: 8 });
+    at(data.tiles).elevation = 5;
+    expect(board.pickRay(ray(0, 10, 0))).toMatchObject({ y: 2, distance: 8 });
+    at(data.tiles).elevation = 2;
     expect(board.pickRay(ray(0, 10, 0), 7)).toBeNull();
     expect(board.pickRay(ray(0, 10, 0, 0, -2))).toMatchObject({ distance: 8 });
     expect(board.pickRay(ray(0.99, 10, 1.1))).toBeNull();

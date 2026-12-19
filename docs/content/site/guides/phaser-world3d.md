@@ -48,7 +48,8 @@ rotation is reset to zero rather than applying a mesh's world yaw.
 transforms. `pickRay(ray, maxDistance?)` accepts a native 3D ray. Both return
 `{ kind, tileKey, placementId?, distance, x, y, z }` or `null`. Tile picking uses
 exact hex tops at their actual elevations and rejects the empty corners of their
-bounding boxes. Side faces are not selectable. Placement picking uses Phaser's
+bounding boxes. Picking retains the last synchronized tile positions until the next sync, even
+when the caller edits its input plan. Side faces are not selectable. Placement picking uses Phaser's
 native bounds tests: boxes for meshes and spheres for billboards. Transparent
 texture pixels are not tested. Picking considers only objects owned by this
 adapter. Use the hit with the existing gameplay interaction APIs.
