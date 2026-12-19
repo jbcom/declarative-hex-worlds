@@ -10,6 +10,11 @@ Phaser 4.3 World3D. Supply an existing World3D and call `syncWorld(world)` after
 running gameplay systems. The adapter reads that same Koota world; it creates no
 entities or simulation state. `sync(plan)` accepts saved board data directly.
 
+Install Phaser 4.x (at least 4.3.0) and Koota 0.6.x (at least 0.6.6) for this binding. It imports Koota's
+runtime readers eagerly, so Koota is required even for `sync(plan)`. Both are
+optional package peers because other entrypoints can omit them; `./core` remains
+the tier for consumers that need no Koota runtime.
+
 `createPhaserHexBoard(world3d, options)` accepts the same `geometry` dimensions
 as `createGameboardCoordinateSystem`, including `elevationStep`. Placement positions are reprojected from the library
 default geometry, which the Koota spawn and move helpers use. When saved placements
@@ -45,7 +50,7 @@ axis to face the camera. Set `upright: false` for full camera facing. Their scre
 rotation is reset to zero rather than applying a mesh's world yaw.
 
 `pickPointer(pointer, camera?, maxDistance?)` respects World3D and scene-camera
-transforms. `pickRay(ray, maxDistance?)` accepts a native 3D ray. Both return
+transforms and refreshes the native 3D camera before creating its ray. `pickRay(ray, maxDistance?)` accepts a native 3D ray. Both return
 `{ kind, tileKey, placementId?, distance, x, y, z }` or `null`. Tile picking uses
 exact hex tops at their actual elevations and rejects the empty corners of their
 bounding boxes. Picking retains the last synchronized tile positions until the next sync, even

@@ -44,7 +44,7 @@ export interface PhaserHexHit {
 }
 /** Minimal native surface, assignable directly from Phaser.GameObjects.World3D. */
 export type PhaserHexWorld = Pick<Phaser.GameObjects.World3D,
-  'createGeometry' | 'addMesh' | 'addBillboard' | 'getPointerRay' | 'raycast'>;
+  'camera' | 'createGeometry' | 'addMesh' | 'addBillboard' | 'getPointerRay' | 'raycast'>;
 type Ray = Phaser.Types.GameObjects.World3D.Ray3D;
 type Mesh = Phaser.GameObjects.Mesh3D;
 /** Renderable projection of a saved plan or the caller's current Koota state. */
@@ -54,6 +54,7 @@ type Record3D = { mesh: Mesh; identity: unknown; kind: 'tile' | 'placement'; til
 let nextBoard = 0;
 
 /**
+ * Requires the Koota peer at import time, including saved-plan rendering.
  * Reconciles presentation without creating an ECS. Call syncWorld after gameplay systems,
  * or sync with a serializable plan. dispose releases only this adapter's meshes and
  * custom geometry; caller textures, world geometry and Koota entities remain owned by the host.
@@ -208,6 +209,8 @@ export function createPhaserHexBoard(world: PhaserHexWorld, options: PhaserHexBo
     },
     /** Pointer conversion respects World3D transforms and the host scene camera. */
     pickPointer(pointer: Phaser.Input.Pointer, camera?: Phaser.Cameras.Scene2D.Camera, maxDistance?: number): PhaserHexHit | null {
+      ensureAlive();
+      world.camera.update();
       return this.pickRay(world.getPointerRay(pointer, camera), maxDistance);
     },
     /** Idempotent teardown; no caller textures, entities or unrelated geometry are destroyed. */

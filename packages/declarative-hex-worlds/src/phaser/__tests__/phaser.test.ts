@@ -10,6 +10,7 @@ import { createPhaserHexBoard, type PhaserHexPlacementStyle, type PhaserHexWorld
 const require = createRequire(import.meta.url);
 const Geometry3D = require(resolve(dirname(require.resolve('phaser')), '../src/gameobjects/world3d/Geometry3D.js')) as typeof Phaser.GameObjects.Geometry3D;
 const Mesh3D = require(resolve(dirname(require.resolve('phaser')), '../src/gameobjects/world3d/Mesh3D.js')) as typeof Phaser.GameObjects.Mesh3D;
+const Camera3D = require(resolve(dirname(require.resolve('phaser')), '../src/gameobjects/world3d/Camera3D.js')) as typeof Phaser.GameObjects.Camera3D;
 function at<T>(values: readonly T[], index = 0): T { return values[index] as T; }
 function host() {
   const geometries: Record<string, Phaser.GameObjects.Geometry3D> = {};
@@ -26,6 +27,7 @@ function host() {
   }
   const world = {
     geometries,
+    camera: { update: vi.fn() },
     createGeometry: vi.fn((key, vertices, uvs, indices) => {
       const geometry = new Geometry3D(vertices, uvs, indices);
       vi.spyOn(geometry, 'destroy');
@@ -161,6 +163,25 @@ describe('native Phaser World3D board', () => {
     // Scene teardown may have released Phaser's private geometry cache already.
     (world as unknown as { geometries: null }).geometries = null;
     board.dispose();
+  });
+
+  it('updates the real native camera before pointer rays, retaining the scene camera', () => {
+    const { native, world } = host();
+    const camera = new Camera3D({ width: 100, height: 100 } as Phaser.GameObjects.World3D);
+    camera.setPosition(0, 10, 0).setRotation(-Math.PI / 2, 0, 0).update();
+    Object.assign(world, { camera });
+    world.getPointerRay.mockImplementation(() => camera.getRay(50, 50));
+    const board = createPhaserHexBoard(native);
+    board.sync({ tiles: [at(plan().tiles)], placements: [] });
+    const pointer = {} as Phaser.Input.Pointer;
+    const sceneCamera = {} as Phaser.Cameras.Scene2D.Camera;
+    expect(board.pickPointer(pointer, sceneCamera)).toMatchObject({ kind: 'tile', tileKey: '0,0' });
+    expect(world.getPointerRay).toHaveBeenLastCalledWith(pointer, sceneCamera);
+    // No intervening render: getRay would still point down without camera.update().
+    camera.setRotation(0, 0, 0);
+    expect(board.pickPointer(pointer, sceneCamera)).toBeNull();
+    board.dispose();
+    expect(() => board.pickPointer(pointer)).toThrow('disposed');
   });
 
   it('reprojects public Koota spawns and moves into custom geometry while retaining authored offsets', () => {
