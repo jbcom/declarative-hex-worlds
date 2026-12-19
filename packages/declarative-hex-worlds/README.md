@@ -80,7 +80,7 @@ See the [asset bootstrap guide](https://jonbogaty.com/declarative-hex-worlds/gui
 
 - **Declarative API for hex worlds.** Describe what you want (a harbor, a forest, a cliff with three depth tiers). The library handles tile selection, connectivity, prop scatter, and validation.
 - **Deterministic seed-driven generation.** Same seed produces byte-identical output across processes and platforms. Server-authoritative simulation, save games, cross-process replay — all work out of the box.
-- **Bindings for React + Three.js, native Phaser World3D, and canvas 2D.** Not optional peer-deps. The library tests against the versions it ships; install one package and start rendering.
+- **Renderer bindings.** Choose React + Three.js, native Phaser World3D, or canvas 2D. Install the peers required by the binding you use.
 
 ---
 
