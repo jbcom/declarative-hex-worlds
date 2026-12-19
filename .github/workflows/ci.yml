@@ -307,7 +307,8 @@ jobs:
           python-version: '3.12'
 
       - name: Install Semgrep
-        run: python3 -m pip install --user 'semgrep==1.96.0'
+        # Semgrep's pinned telemetry dependency still imports pkg_resources.
+        run: python3 -m pip install --user 'semgrep==1.96.0' 'setuptools==80.9.0'
 
       # pnpm-workspace.yaml + .npmrc are excluded: their findings are pnpm
       # supply-chain ADVISORIES (minimum-release-age / trust-policy /
