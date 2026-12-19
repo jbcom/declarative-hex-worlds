@@ -1,7 +1,7 @@
 /** Native World3D presentation. The caller owns the scene, textures and Koota world. @module */
 import type Phaser from 'phaser';
 import type { World } from 'koota';
-import { createGameboardCoordinateSystem, type GameboardCoordinateSystemOptions } from '../coordinates';
+import { createGameboardCoordinateSystem, type GameboardCoordinateSystemOptions, type HexGeometry } from '../coordinates';
 import type { GameboardPlan, GameboardPlacementSpec, GameboardTileSpec } from '../gameboard';
 import { readGameboardPlacements, readGameboardTiles } from '../koota';
 
@@ -26,7 +26,7 @@ export interface PhaserHexBoardOptions extends GameboardCoordinateSystemOptions 
   /** Positive depth below the zero-elevation surface. Defaults to one elevation step. */
   baseDepth?: number;
   /** Geometry used to resolve placement.position. Defaults to the library's gameplay geometry. */
-  placementGeometry?: GameboardCoordinateSystemOptions['geometry'];
+  placementGeometry?: Partial<HexGeometry>;
   /** Return null to hide a tile. Omission renders untextured white surfaces. */
   tile?: (tile: GameboardTileSpec) => PhaserHexTileStyle | null;
   /** Return null to skip a placement. Omission skips all placements. */
@@ -49,6 +49,7 @@ type Ray = Phaser.Types.GameObjects.World3D.Ray3D;
 type Mesh = Phaser.GameObjects.Mesh3D;
 /** Renderable projection of a saved plan or the caller's current Koota state. */
 export type PhaserHexBoardSnapshot = Pick<GameboardPlan, 'tiles' | 'placements'>;
+type Upsert = (key: string, identity: unknown, create: () => Mesh, data: Omit<Record3D, 'mesh' | 'identity'>) => Mesh;
 type Record3D = { mesh: Mesh; identity: unknown; kind: 'tile' | 'placement'; tileKey: string; placementId?: string };
 let nextBoard = 0;
 
@@ -99,6 +100,50 @@ export function createPhaserHexBoard(world: PhaserHexWorld, options: PhaserHexBo
   const ensureAlive = () => {
     if (disposed) throw new Error('Phaser hex board has been disposed');
   };
+  const syncTiles = (boardTiles: readonly GameboardTileSpec[], upsert: Upsert) => {
+    const shown: GameboardTileSpec[] = [];
+    for (const tile of boardTiles) {
+      const style = options.tile ? options.tile(tile) : {};
+      if (style === null) continue;
+      shown.push(tile);
+      const position = coordinates.toWorld(tile.coordinates, tile.elevation);
+      for (const surface of ['top', 'side'] as const) {
+        const geometry = surface === 'top' ? topGeometry : sideGeometry;
+        const mesh = upsert(`tile:${tile.key}:${surface}`, geometry,
+          () => world.addMesh(0, 0, 0, geometry), { kind: 'tile', tileKey: tile.key });
+        mesh.setPosition(position.x, position.y, position.z);
+        mesh.setScale(1, surface === 'side' ? baseDepth + Math.max(0, position.y) : 1, 1);
+        material(mesh, style[surface] ?? {});
+      }
+    }
+    return shown;
+  };
+  const syncPlacements = (placements: readonly GameboardPlacementSpec[], upsert: Upsert) => {
+    for (const placement of placements) {
+      const style = options.placement?.(placement);
+      if (!style) continue;
+      const identity = style.type === 'mesh' ? style.geometry : 'billboard';
+      const mesh = upsert(`placement:${style.type}:${placement.id}`, identity,
+        () => style.type === 'mesh' ? world.addMesh(0, 0, 0, style.geometry)
+          : world.addBillboard(0, 0, 0, style.texture, style.frame),
+        { kind: 'placement', tileKey: placement.tileKey, placementId: placement.id });
+      const elevation = placement.elevation + placement.elevationOffset;
+      const source = placementCoordinates.toWorld(placement.coordinates, elevation);
+      const target = coordinates.toWorld(placement.coordinates, elevation);
+      mesh.setPosition(target.x + (placement.position.x - source.x),
+        target.y + (placement.position.y - source.y), target.z + (placement.position.z - source.z));
+      mesh.setScale(placement.scale);
+      if (style.type === 'billboard') {
+        const billboard = mesh as Phaser.GameObjects.Billboard3D;
+        billboard.setSize(style.width, style.height);
+        billboard.setUpright(style.upright ?? true);
+        billboard.setRotation(0);
+      } else {
+        mesh.setRotation(0, placement.rotationRadians, 0);
+      }
+      material(mesh, style);
+    }
+  };
   return {
     /** Shared geometry and conversions used by both rendering and picking. */
     coordinates,
@@ -123,46 +168,8 @@ export function createPhaserHexBoard(world: PhaserHexWorld, options: PhaserHexBo
         Object.assign(record, data);
         return record.mesh;
       };
-      const shown: GameboardTileSpec[] = [];
-      for (const tile of board.tiles) {
-        const style = options.tile ? options.tile(tile) : {};
-        if (style === null) continue;
-        shown.push(tile);
-        const position = coordinates.toWorld(tile.coordinates, tile.elevation);
-        for (const surface of ['top', 'side'] as const) {
-          const geometry = surface === 'top' ? topGeometry : sideGeometry;
-          const mesh = upsert(`tile:${tile.key}:${surface}`, geometry,
-            () => world.addMesh(0, 0, 0, geometry), { kind: 'tile', tileKey: tile.key });
-          mesh.setPosition(position.x, position.y, position.z);
-          mesh.setScale(1, surface === 'side' ? baseDepth + Math.max(0, position.y) : 1, 1);
-          material(mesh, style[surface] ?? {});
-        }
-      }
-      tiles = shown;
-      for (const placement of board.placements) {
-        const style = options.placement?.(placement);
-        if (!style) continue;
-        const identity = style.type === 'mesh' ? style.geometry : 'billboard';
-        const mesh = upsert(`placement:${style.type}:${placement.id}`, identity,
-          () => style.type === 'mesh' ? world.addMesh(0, 0, 0, style.geometry)
-            : world.addBillboard(0, 0, 0, style.texture, style.frame),
-          { kind: 'placement', tileKey: placement.tileKey, placementId: placement.id });
-        const elevation = placement.elevation + placement.elevationOffset;
-        const source = placementCoordinates.toWorld(placement.coordinates, elevation);
-        const target = coordinates.toWorld(placement.coordinates, elevation);
-        mesh.setPosition(target.x + (placement.position.x - source.x),
-          target.y + (placement.position.y - source.y), target.z + (placement.position.z - source.z));
-        mesh.setScale(placement.scale);
-        if (style.type === 'billboard') {
-          const billboard = mesh as Phaser.GameObjects.Billboard3D;
-          billboard.setSize(style.width, style.height);
-          billboard.setUpright(style.upright ?? true);
-          billboard.setRotation(0);
-        } else {
-          mesh.setRotation(0, placement.rotationRadians, 0);
-        }
-        material(mesh, style);
-      }
+      tiles = syncTiles(board.tiles, upsert);
+      syncPlacements(board.placements, upsert);
       for (const [key, record] of records) {
         if (!retained.has(key)) { record.mesh.destroy(); records.delete(key); }
       }
