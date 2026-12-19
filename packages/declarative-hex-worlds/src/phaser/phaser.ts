@@ -21,12 +21,15 @@ export type PhaserHexPlacementStyle = PhaserHexMaterial & (
   | { type: 'mesh'; geometry: Phaser.GameObjects.Geometry3D | string }
   | { type: 'billboard'; texture: string; width: number; height: number; upright?: boolean }
 );
+/** Source geometry for all placements, or a per-record resolver for mixed-source boards. */
+export type PhaserHexPlacementGeometry = Partial<HexGeometry> |
+  ((placement: GameboardPlacementSpec) => Partial<HexGeometry> | undefined);
 /** Adapter geometry and resolution policy. All artwork remains host-owned. */
 export interface PhaserHexBoardOptions extends GameboardCoordinateSystemOptions {
   /** Positive depth below the zero-elevation surface. Defaults to one elevation step. */
   baseDepth?: number;
   /** Geometry used to resolve placement.position. Defaults to the library's gameplay geometry. */
-  placementGeometry?: Partial<HexGeometry>;
+  placementGeometry?: PhaserHexPlacementGeometry;
   /** Return null to hide a tile. Omission renders untextured white surfaces. */
   tile?: (tile: GameboardTileSpec) => PhaserHexTileStyle | null;
   /** Return null to skip a placement. Omission skips all placements. */
@@ -61,7 +64,10 @@ let nextBoard = 0;
  */
 export function createPhaserHexBoard(world: PhaserHexWorld, options: PhaserHexBoardOptions = {}) {
   const coordinates = createGameboardCoordinateSystem(options);
-  const placementCoordinates = createGameboardCoordinateSystem({ geometry: options.placementGeometry });
+  const sourceGeometry = options.placementGeometry;
+  const placementCoordinates = createGameboardCoordinateSystem({
+    geometry: typeof sourceGeometry === 'function' ? undefined : sourceGeometry,
+  });
   const { width, depth, elevationStep } = coordinates.geometry;
   const baseDepth = options.baseDepth ?? elevationStep;
   if (![width, depth, elevationStep, baseDepth].every(value => Number.isFinite(value) && value > 0)) {
@@ -105,6 +111,7 @@ export function createPhaserHexBoard(world: PhaserHexWorld, options: PhaserHexBo
     const shown: GameboardTileSpec[] = [];
     for (const tile of boardTiles) {
       const style = options.tile ? options.tile(tile) : {};
+      ensureAlive();
       if (style === null) continue;
       shown.push({ ...tile, coordinates: { ...tile.coordinates } });
       const position = coordinates.toWorld(tile.coordinates, tile.elevation);
@@ -122,14 +129,18 @@ export function createPhaserHexBoard(world: PhaserHexWorld, options: PhaserHexBo
   const syncPlacements = (placements: readonly GameboardPlacementSpec[], upsert: Upsert) => {
     for (const placement of placements) {
       const style = options.placement?.(placement);
+      ensureAlive();
       if (!style) continue;
+      const sourceCoordinates = typeof sourceGeometry === 'function'
+        ? createGameboardCoordinateSystem({ geometry: sourceGeometry(placement) }) : placementCoordinates;
+      ensureAlive();
       const identity = style.type === 'mesh' ? style.geometry : 'billboard';
       const mesh = upsert(`placement:${style.type}:${placement.id}`, identity,
         () => style.type === 'mesh' ? world.addMesh(0, 0, 0, style.geometry)
           : world.addBillboard(0, 0, 0, style.texture, style.frame),
         { kind: 'placement', tileKey: placement.tileKey, placementId: placement.id });
       const elevation = placement.elevation + placement.elevationOffset;
-      const source = placementCoordinates.toWorld(placement.coordinates, elevation);
+      const source = sourceCoordinates.toWorld(placement.coordinates, elevation);
       const target = coordinates.toWorld(placement.coordinates, elevation);
       mesh.setPosition(target.x + (placement.position.x - source.x),
         target.y + (placement.position.y - source.y), target.z + (placement.position.z - source.z));
@@ -216,6 +227,7 @@ export function createPhaserHexBoard(world: PhaserHexWorld, options: PhaserHexBo
     /** Idempotent teardown; no caller textures, entities or unrelated geometry are destroyed. */
     dispose(): void {
       if (disposed) return;
+      disposed = true;
       for (const record of records.values()) record.mesh.destroy();
       records.clear();
       tiles = [];
@@ -224,7 +236,6 @@ export function createPhaserHexBoard(world: PhaserHexWorld, options: PhaserHexBo
       // Phaser 4.3 exposes its cache in source but omits this private field from its declarations.
       const cache = (world as unknown as { geometries: Record<string, unknown> | null }).geometries;
       if (cache) { delete cache[`${prefix}top`]; delete cache[`${prefix}side`]; }
-      disposed = true;
     },
   };
 }

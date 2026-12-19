@@ -84,6 +84,10 @@ function extractEdges(source: string): Edge[] {
   for (const match of source.matchAll(staticRe)) {
     edges.push({ specifier: match[3] as string, isTypeOnly: Boolean(match[2]) });
   }
+  // Bare side-effect imports are runtime edges as well.
+  for (const match of source.matchAll(/\bimport\s*['"]([^'"]+)['"]/g)) {
+    edges.push({ specifier: match[1] as string, isTypeOnly: false });
+  }
   // dynamic import('…') — always a runtime edge.
   for (const match of source.matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) {
     edges.push({ specifier: match[1] as string, isTypeOnly: false });
@@ -158,6 +162,14 @@ function graphReachesRenderer(entry: string, renderer: string): boolean {
 }
 
 describe('renderer-optionality contract', () => {
+  it('recognizes side-effect renderer imports as runtime edges', () => {
+    expect(extractEdges(`import 'phaser'; import type Phaser from 'phaser'; import('three');`))
+      .toEqual(expect.arrayContaining([
+        { specifier: 'phaser', isTypeOnly: false },
+        { specifier: 'phaser', isTypeOnly: true },
+        { specifier: 'three', isTypeOnly: false },
+      ]));
+  });
   for (const entry of CORE_ENTRYPOINTS) {
     const abs = join(packageRoot, entry);
 

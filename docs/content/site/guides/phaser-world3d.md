@@ -18,7 +18,13 @@ the tier for consumers that need no Koota runtime.
 `createPhaserHexBoard(world3d, options)` accepts the same `geometry` dimensions
 as `createGameboardCoordinateSystem`, including `elevationStep`. Placement positions are reprojected from the library
 default geometry, which the Koota spawn and move helpers use. When saved placements
-were resolved using custom geometry, pass that geometry as `placementGeometry`. Tile tops
+were resolved using custom geometry, pass that geometry as `placementGeometry`.
+For a board containing placements from different sources, supply
+`placementGeometry(placement)` and return each record's source geometry; return
+`undefined` for the library default. The host must keep this selection current
+when records are re-resolved. Koota spawn and move helpers use default geometry;
+normalize custom saved positions into that geometry before using those helpers
+when they must infer authored offsets from existing position records. Tile tops
 sit at `tile.elevation * elevationStep`. Sides extend to `baseDepth` below the
 zero-elevation surface; negative elevations retain that thickness below their
 own surface. The default base depth is one elevation step.
@@ -63,7 +69,9 @@ adapter. Use the hit with the existing gameplay interaction APIs.
 retain mesh identity across material and transform updates, replace meshes when
 the presentation geometry changes, and remove objects absent from the next
 snapshot. Call `dispose()` before destroying the host World3D. Teardown is
-idempotent and releases the adapter's meshes and geometry buffers. Host textures,
+idempotent and releases the adapter's meshes and geometry buffers. A resolver
+that disposes the board aborts the current sync with a disposed error; it cannot
+create meshes after teardown. Host textures,
 placement geometry and the Koota world remain caller owned. Dispose also removes
 its two geometry-cache entries using the field verified in Phaser 4.3 source;
 Phaser's generated declarations omit that cache field.

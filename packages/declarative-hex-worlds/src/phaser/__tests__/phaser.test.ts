@@ -4,7 +4,7 @@ import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import { createGameboardBuilder, type GameboardPlacementSpec } from '../../gameboard';
 import { createGameboardWorld, updateGameboardPlacement, spawnGameboardPlacement, moveGameboardPlacement } from '../../koota';
-import { createPhaserHexBoard, type PhaserHexPlacementStyle, type PhaserHexWorld } from '../phaser';
+import { createPhaserHexBoard, type PhaserHexPlacementStyle, type PhaserHexWorld, type PhaserHexBoard } from '../phaser';
 
 // Load native geometry without booting Phaser's browser entrypoint.
 const require = createRequire(import.meta.url);
@@ -215,6 +215,60 @@ describe('native Phaser World3D board', () => {
     const result = at(created, created.length - 1).setPosition.mock.calls[0] as number[];
     expect(result[0]).toBeCloseTo(4.2); expect(result[1]).toBeCloseTo(0.74); expect(result[2]).toBeCloseTo(0.3);
     custom.dispose();
+  });
+
+  it('renders custom saved placements and default Koota spawns in one world', () => {
+    const { native, world, created } = host();
+    const geometry = { width: 4, depth: 6, elevationStep: 0.32 };
+    const data = plan();
+    for (const tile of data.tiles) tile.elevation = 1;
+    const custom = placement();
+    Object.assign(custom, { id: 'custom', coordinates: { q: 1, r: 0 }, tileKey: '1,0', elevation: 1,
+      position: { x: 4.2, y: 0.42, z: 0.3 } });
+    data.placements = [custom];
+    const koota = createGameboardWorld(data);
+    spawnGameboardPlacement(koota, { id: 'scout', at: { q: 0, r: 0 }, kind: 'unit', assetId: 'scout' });
+    const board = createPhaserHexBoard(native, { geometry, tile: () => null,
+      placementGeometry: p => p.id === 'custom' ? geometry : undefined,
+      placement: p => ({ type: 'mesh', geometry: p.id }) });
+    board.syncWorld(koota);
+    const customIndex = world.addMesh.mock.calls.findIndex(call => (call as unknown[])[3] === 'custom');
+    const scoutIndex = world.addMesh.mock.calls.findIndex(call => (call as unknown[])[3] === 'scout');
+    expect(at(created, customIndex).setPosition).toHaveBeenLastCalledWith(4.2, 0.42, 0.3);
+    expect(at(created, scoutIndex).setPosition).toHaveBeenLastCalledWith(0, 0.32, 0);
+    moveGameboardPlacement(koota, 'scout', { q: 1, r: 0 });
+    board.syncWorld(koota);
+    expect(at(created, scoutIndex).setPosition).toHaveBeenLastCalledWith(4, 0.32, 0);
+    expect(at(created, customIndex).setPosition).toHaveBeenLastCalledWith(4.2, 0.42, 0.3);
+    board.dispose();
+  });
+
+  it.each(['tile', 'placement', 'geometry'] as const)('aborts sync when the %s resolver disposes the board', resolver => {
+    const { native, world, created } = host();
+    let board: PhaserHexBoard;
+    board = createPhaserHexBoard(native, {
+      tile: () => { if (resolver === 'tile') board.dispose(); return {}; },
+      placement: () => {
+        if (resolver === 'placement') board.dispose();
+        return { type: 'billboard', texture: 'unit', width: 1, height: 1 };
+      },
+      placementGeometry: () => { if (resolver === 'geometry') board.dispose(); return undefined; },
+    });
+    expect(() => board.sync({ tiles: [at(plan().tiles)], placements: [placement()] })).toThrow('disposed');
+    expect(board.meshes).toEqual([]);
+    expect(world.addBillboard).not.toHaveBeenCalled();
+    expect(created.every(mesh => mesh.destroy.mock.calls.length === 1)).toBe(true);
+    board.dispose();
+    for (const result of world.createGeometry.mock.results) expect(result.value.destroy).toHaveBeenCalledOnce();
+  });
+
+  it('closes the lifecycle before mesh destruction can reenter disposal', () => {
+    const { native, created } = host();
+    const board = createPhaserHexBoard(native);
+    board.sync(plan());
+    at(created).destroy.mockImplementation(() => board.dispose());
+    expect(() => board.dispose()).not.toThrow();
+    expect(created.every(mesh => mesh.destroy.mock.calls.length === 1)).toBe(true);
   });
 
   it('applies transforms to real native Mesh3D and releases it before geometry', () => {
